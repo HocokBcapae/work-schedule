@@ -32,23 +32,22 @@ export function calculateWorkerPayroll(worker, allWorkerShifts, monthDayjs, peri
     })
   }
 
-  // Разделяем обычные смены и отпуск
   const mainShifts = periodShifts.filter(s => (s.shiftType || s.shift_type) === 'main')
   const koperShifts = periodShifts.filter(s => (s.shiftType || s.shift_type) === 'koper')
+  const splitShifts = periodShifts.filter(s => (s.shiftType || s.shift_type) === 'split')
   const vacationShifts = periodShifts.filter(s => (s.shiftType || s.shift_type) === 'vacation')
 
   const mainShiftsCount = mainShifts.length
   const koperShiftsCount = koperShifts.length
-  const shiftsCount = mainShiftsCount + koperShiftsCount // только реальные рабочие смены
+  const splitShiftsCount = splitShifts.length
+  const shiftsCount = mainShiftsCount + koperShiftsCount + splitShiftsCount
 
   const vacationPaidDays = vacationShifts.filter(s => Number(s.hours) > 0).length
   const vacationZeroDays = vacationShifts.filter(s => Number(s.hours) === 0).length
   const vacationDaysCount = vacationShifts.length
 
-  const workedHours = [...mainShifts, ...koperShifts].reduce((sum, s) => sum + (Number(s.hours) || 0), 0)
+  const workedHours = [...mainShifts, ...koperShifts, ...splitShifts].reduce((sum, s) => sum + (Number(s.hours) || 0), 0)
   const vacationHours = vacationShifts.reduce((sum, s) => sum + (Number(s.hours) || 0), 0)
-
-  // Отпускные часы (9/10/11) идут в общий зачет ровно как рабочие; Отп 0ч дает +0
   const totalHours = workedHours + vacationHours
 
   const fullMonthDynamicNorm = getDynamicStandardHours(monthStart, monthEnd)
@@ -113,6 +112,7 @@ export function calculateWorkerPayroll(worker, allWorkerShifts, monthDayjs, peri
     shiftsCount,
     mainShiftsCount,
     koperShiftsCount,
+    splitShiftsCount,
     vacationDaysCount,
     vacationPaidDays,
     vacationZeroDays,
@@ -142,6 +142,7 @@ export function exportPayrollToExcel(payrollItems, monthTitle, periodLabel) {
     'План периода (ч)': item.periodNormHours,
     'Баланс часов': item.hoursBalance >= 0 ? `+${item.hoursBalance}` : item.hoursBalance,
     'Рабочих смен': item.shiftsCount,
+    'Из них совмещ.': item.splitShiftsCount || 0,
     'Дней отпуска (опл/0ч)': item.vacationDaysCount > 0 ? `${item.vacationPaidDays} / ${item.vacationZeroDays}` : '—',
     'Формула начисления': item.formulaStr,
     'К выплате (₽)': item.totalEarned
@@ -154,7 +155,7 @@ export function exportPayrollToExcel(payrollItems, monthTitle, periodLabel) {
   worksheet['!cols'] = [
     { wch: 4 }, { wch: 22 }, { wch: 16 }, { wch: 16 },
     { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 14 },
-    { wch: 12 }, { wch: 12 }, { wch: 18 }, { wch: 38 }, { wch: 16 }
+    { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 38 }, { wch: 16 }
   ]
 
   const cleanMonth = monthTitle.replace(/\s+/g, '_')

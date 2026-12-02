@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && gh-pages -d dist"
+    "deploy": "npm run build && scp -r dist/* root@31.59.39.136:/var/www/html/ && ssh root@31.59.39.136 \"chmod -R 755 /var/www/html\""
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

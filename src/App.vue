@@ -7,9 +7,11 @@ import WorkerSchedule from "./components/WorkerSchedule.vue";
 import FinancierView from "./components/FinancierView.vue";
 
 onMounted(() => {
-  loadInitialData();
-  initRealtime();
-});
+  if (currentUser.value) {
+    loadInitialData()
+    initRealtime()
+  }
+})
 
 const passcode = ref("");
 const errorMsg = ref("");

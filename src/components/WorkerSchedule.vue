@@ -24,13 +24,13 @@ function prevWishMonth() { wishMonth.value = wishMonth.value.subtract(1, 'month'
 function nextWishMonth() { wishMonth.value = wishMonth.value.add(1, 'month') }
 
 const fullWorkerProfile = computed(() => {
-  const found = WORKERS.value.find(w => w.id === props.user?.id)
+  const found = WORKERS.value.find(w => String(w.id) === String(props.user?.id))
   return found ? { ...props.user, ...found } : props.user
 })
 
 const myCurrentMonthShifts = computed(() => {
   const monthPrefix = currentMonth.value.format('YYYY-MM')
-  return shifts.value.filter(s => s.userId === props.user.id && s.date.startsWith(monthPrefix))
+  return shifts.value.filter(s => String(s.userId) === String(props.user.id) && s.date.startsWith(monthPrefix))
 })
 
 const payoutFirstHalf = computed(() => calculateWorkerPayroll(fullWorkerProfile.value, myCurrentMonthShifts.value, currentMonth.value, '1-15'))
@@ -42,6 +42,20 @@ const weekdaysHeader = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 function formatCompactTime(timeStr) {
   if (!timeStr) return '10–20'
   return timeStr.replace(/:00/g, '')
+}
+
+function getSplitParts(timeStr) {
+  if (!timeStr || !timeStr.includes('|')) {
+    return [{ label: timeStr || '10:00–20:00', shortLabel: formatCompactTime(timeStr), type: 'main' }]
+  }
+  return timeStr.split('|').map(p => {
+    const trimmed = p.trim()
+    return {
+      label: trimmed,
+      shortLabel: trimmed.replace(/:00/g, ''),
+      type: /^коп/i.test(trimmed) ? 'koper' : 'main'
+    }
+  })
 }
 
 const calendarGridDays = computed(() => {
@@ -58,7 +72,7 @@ const calendarGridDays = computed(() => {
   for (let i = 1; i <= daysCount; i++) {
     const d = currentMonth.value.date(i)
     const dateStr = d.format('YYYY-MM-DD')
-    const shift = shifts.value.find(s => s.userId === props.user.id && s.date === dateStr)
+    const shift = shifts.value.find(s => String(s.userId) === String(props.user.id) && s.date === dateStr)
     const isWish = hasDayOffWish(props.user.id, dateStr)
 
     days.push({
@@ -106,7 +120,7 @@ const daysInWishMonth = computed(() => {
   for (let i = 1; i <= count; i++) {
     const d = wishMonth.value.date(i)
     const dateStr = d.format('YYYY-MM-DD')
-    const shift = shifts.value.find(s => s.userId === props.user.id && s.date === dateStr)
+    const shift = shifts.value.find(s => String(s.userId) === String(props.user.id) && s.date === dateStr)
     const isWish = hasDayOffWish(props.user.id, dateStr)
 
     days.push({
@@ -126,13 +140,13 @@ const daysInWishMonth = computed(() => {
 })
 
 function isUserWorkingOnDate(dateStr) {
-  return shifts.value.some(s => s.userId === props.user.id && s.date === dateStr)
+  return shifts.value.some(s => String(s.userId) === String(props.user.id) && s.date === dateStr)
 }
 
 function getWorkersForDate(dateStr) {
   const dayShifts = shifts.value.filter(s => s.date === dateStr)
   return dayShifts.map(s => {
-    const w = WORKERS.value.find(worker => worker.id === s.userId)
+    const w = WORKERS.value.find(worker => String(worker.id) === String(s.userId))
     return {
       ...s,
       workerName: w ? w.name : 'Сотрудник',
@@ -144,7 +158,6 @@ function getWorkersForDate(dateStr) {
 
 <template>
   <div class="space-y-4 max-w-5xl mx-auto">
-    <!-- ШАПКА: МЕСЯЦ И ВКЛАДКИ -->
     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-xl p-3 sm:p-4">
       <div class="flex items-center justify-between sm:justify-start gap-2.5">
         <button @click="prevMonth" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-sm transition cursor-pointer">←</button>
@@ -155,40 +168,14 @@ function getWorkersForDate(dateStr) {
       </div>
 
       <div class="flex items-center gap-1 bg-zinc-950 p-1 rounded-lg border border-zinc-800 text-xs overflow-x-auto w-full sm:w-auto">
-        <button
-          @click="activeTab = 'my'"
-          class="flex-1 sm:flex-initial px-3 py-1.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap"
-          :class="activeTab === 'my' ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200'"
-        >
-          📅 Мой график
-        </button>
-        <button
-          @click="activeTab = 'payroll'"
-          class="flex-1 sm:flex-initial px-3 py-1.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap"
-          :class="activeTab === 'payroll' ? 'bg-emerald-600 text-white shadow-xs font-semibold' : 'text-zinc-400 hover:text-zinc-200'"
-        >
-          💰 Расчет ЗП
-        </button>
-        <button
-          @click="activeTab = 'all'"
-          class="flex-1 sm:flex-initial px-3 py-1.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap"
-          :class="activeTab === 'all' ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200'"
-        >
-          👥 Общее
-        </button>
-        <button
-          @click="activeTab = 'wishes'"
-          class="flex-1 sm:flex-initial px-3 py-1.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap"
-          :class="activeTab === 'wishes' ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200'"
-        >
-          🏖 Выходные
-        </button>
+        <button @click="activeTab = 'my'" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap" :class="activeTab === 'my' ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200'">📅 Мой график</button>
+        <button @click="activeTab = 'payroll'" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap" :class="activeTab === 'payroll' ? 'bg-emerald-600 text-white shadow-xs font-semibold' : 'text-zinc-400 hover:text-zinc-200'">💰 Расчет ЗП</button>
+        <button @click="activeTab = 'all'" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap" :class="activeTab === 'all' ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200'">👥 Общее</button>
+        <button @click="activeTab = 'wishes'" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-md font-medium transition cursor-pointer whitespace-nowrap" :class="activeTab === 'wishes' ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200'">🏖 Выходные</button>
       </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- ВКЛАДКА 1: МОЙ ГРАФИК (КАЛЕНДАРЬ МЕСЯЦА) -->
-    <!-- ========================================== -->
+    <!-- ВКЛАДКА 1: МОЙ ГРАФИК -->
     <div v-if="activeTab === 'my'" class="bg-zinc-900 border border-zinc-800 rounded-xl p-3 sm:p-5 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-zinc-800/80 pb-3">
         <div>
@@ -207,20 +194,15 @@ function getWorkersForDate(dateStr) {
         <div class="flex flex-wrap items-center gap-2 text-[11px]">
           <span class="px-2 py-0.5 rounded bg-blue-600/25 border border-blue-500/40 text-blue-200 font-medium">Основной</span>
           <span class="px-2 py-0.5 rounded bg-orange-600/25 border border-orange-500/40 text-orange-200 font-medium">Копер</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-200 font-medium">⚡ 2 склада</span>
           <span class="px-2 py-0.5 rounded bg-purple-600/25 border border-purple-500/50 text-purple-200 font-medium">🏖 Отпуск</span>
-          <span class="px-2 py-0.5 rounded bg-red-950/60 border border-red-500/60 text-red-200 font-medium">⚠️ Просил вых</span>
           <span class="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-400">Выходной</span>
         </div>
       </div>
 
       <div>
         <div class="grid grid-cols-7 gap-1 sm:gap-2 mb-1.5 text-center">
-          <div
-            v-for="(dayName, idx) in weekdaysHeader"
-            :key="dayName"
-            class="text-[11px] font-bold uppercase py-1"
-            :class="idx >= 5 ? 'text-amber-400/90' : 'text-zinc-400'"
-          >
+          <div v-for="(dayName, idx) in weekdaysHeader" :key="dayName" class="text-[11px] font-bold uppercase py-1" :class="idx >= 5 ? 'text-amber-400/90' : 'text-zinc-400'">
             {{ dayName }}
           </div>
         </div>
@@ -229,7 +211,7 @@ function getWorkersForDate(dateStr) {
           <div
             v-for="item in calendarGridDays"
             :key="item.key"
-            class="min-h-[58px] sm:min-h-[84px] rounded-lg sm:rounded-xl p-1 sm:p-2 flex flex-col justify-between transition border relative"
+            class="min-h-[64px] sm:min-h-[88px] rounded-lg sm:rounded-xl p-1 sm:p-2 flex flex-col justify-between transition border relative"
             :class="[
               item.isPadding
                 ? 'opacity-0 pointer-events-none border-transparent'
@@ -237,6 +219,8 @@ function getWorkersForDate(dateStr) {
                 ? 'bg-purple-950/35 border-purple-500/60'
                 : item.shift && item.isWish
                 ? 'bg-red-950/40 border-2 border-red-500/80 shadow-xs'
+                : item.shift && item.shift.shiftType === 'split'
+                ? 'bg-zinc-900 border-emerald-500/60'
                 : item.shift
                 ? (item.shift.shiftType === 'koper' ? 'bg-orange-950/25 border-orange-500/50' : 'bg-blue-950/25 border-blue-500/50')
                 : item.isWish
@@ -246,10 +230,7 @@ function getWorkersForDate(dateStr) {
             ]"
           >
             <div v-if="!item.isPadding" class="flex items-center justify-between">
-              <span
-                class="text-xs sm:text-sm font-bold"
-                :class="item.isWeekend && !item.shift ? 'text-amber-400/90' : 'text-zinc-200'"
-              >
+              <span class="text-xs sm:text-sm font-bold" :class="item.isWeekend && !item.shift ? 'text-amber-400/90' : 'text-zinc-200'">
                 {{ item.dayNumber }}
               </span>
               <span v-if="item.isToday" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="Сегодня"></span>
@@ -265,7 +246,24 @@ function getWorkersForDate(dateStr) {
                 <div class="hidden sm:block text-[10px]">🏖 Отпуск ({{ item.shift.hours }}ч)</div>
               </div>
 
-              <!-- КОНФЛИКТ: СМЕНА НА ЖЕЛАЕМЫЙ ВЫХОДНОЙ -->
+              <!-- СОВМЕЩЕНИЕ ДВУХ СКЛАДОВ -->
+              <div
+                v-else-if="item.shift && item.shift.shiftType === 'split'"
+                class="space-y-0.5 text-center"
+              >
+                <div
+                  v-for="(part, pIdx) in getSplitParts(item.shift.time)"
+                  :key="pIdx"
+                  class="rounded px-0.5 py-0.5 font-bold leading-tight"
+                  :class="part.type === 'koper' ? 'bg-orange-600/35 text-orange-200' : 'bg-blue-600/35 text-blue-200'"
+                >
+                  <span class="sm:hidden text-[8px] tracking-tighter block">{{ part.shortLabel }}</span>
+                  <span class="hidden sm:block text-[9px]">{{ part.label }}</span>
+                </div>
+                <div class="text-[8px] sm:text-[9px] text-emerald-300 font-bold">{{ item.shift.hours }}ч</div>
+              </div>
+
+              <!-- КОНФЛИКТ -->
               <div
                 v-else-if="item.shift && item.isWish"
                 class="rounded sm:rounded-md px-0.5 sm:px-1 py-0.5 text-center font-bold bg-red-900/80 text-red-100 border border-red-500 leading-tight"
@@ -275,7 +273,7 @@ function getWorkersForDate(dateStr) {
                 <div class="text-[8px] opacity-90">Просил вых</div>
               </div>
 
-              <!-- РАБОЧАЯ СМЕНА -->
+              <!-- ОБЫЧНАЯ СМЕНА -->
               <div
                 v-else-if="item.shift"
                 class="rounded sm:rounded-md px-0.5 sm:px-1 py-0.5 sm:py-1 text-center font-bold leading-tight"
@@ -293,12 +291,7 @@ function getWorkersForDate(dateStr) {
                 </div>
               </div>
 
-              <!-- ЖЕЛАЕМЫЙ ВЫХОДНОЙ -->
-              <div v-else-if="item.isWish" class="text-center text-[9px] sm:text-[11px] font-bold py-0.5 text-red-400">
-                Желаемый
-              </div>
-
-              <!-- ОБЫЧНЫЙ ВЫХОДНОЙ -->
+              <div v-else-if="item.isWish" class="text-center text-[9px] sm:text-[11px] font-bold py-0.5 text-red-400">Желаемый</div>
               <div v-else class="text-center text-[9px] sm:text-[11px] font-medium py-0.5 text-zinc-600">
                 <span class="sm:hidden">Вых</span>
                 <span class="hidden sm:inline">Выходной</span>
@@ -309,9 +302,7 @@ function getWorkersForDate(dateStr) {
       </div>
     </div>
 
-    <!-- ========================================== -->
     <!-- ВКЛАДКА 2: РАСЧЕТ ЗАРПЛАТЫ -->
-    <!-- ========================================== -->
     <div v-if="activeTab === 'payroll'" class="space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex flex-col justify-between">
@@ -341,11 +332,7 @@ function getWorkersForDate(dateStr) {
               <span v-if="payoutTotal.isFiveTwo" class="text-[10px] bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded ml-1">5/2</span>
             </div>
             <div class="w-full bg-zinc-950 h-2 rounded-full overflow-hidden mt-3 border border-zinc-800">
-              <div
-                class="h-full transition-all duration-500 rounded-full"
-                :class="payoutTotal.percentOfNorm >= 100 ? 'bg-emerald-500' : 'bg-blue-500'"
-                :style="{ width: Math.min(payoutTotal.percentOfNorm, 100) + '%' }"
-              ></div>
+              <div class="h-full transition-all duration-500 rounded-full" :class="payoutTotal.percentOfNorm >= 100 ? 'bg-emerald-500' : 'bg-blue-500'" :style="{ width: Math.min(payoutTotal.percentOfNorm, 100) + '%' }"></div>
             </div>
           </div>
           <div class="mt-3 pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-xs">
@@ -374,6 +361,10 @@ function getWorkersForDate(dateStr) {
             <div class="flex-1 bg-orange-950/40 border border-orange-500/30 rounded-lg p-2 text-center">
               <div class="text-[10px] text-orange-300 font-medium">Копер</div>
               <div class="text-sm font-bold text-orange-100 mt-0.5">{{ payoutTotal.koperShiftsCount }}</div>
+            </div>
+            <div v-if="payoutTotal.splitShiftsCount > 0" class="flex-1 bg-emerald-950/40 border border-emerald-500/30 rounded-lg p-2 text-center">
+              <div class="text-[10px] text-emerald-300 font-medium">2 склада</div>
+              <div class="text-sm font-bold text-emerald-100 mt-0.5">{{ payoutTotal.splitShiftsCount }}</div>
             </div>
           </div>
         </div>
@@ -437,9 +428,7 @@ function getWorkersForDate(dateStr) {
       </div>
     </div>
 
-    <!-- ========================================== -->
     <!-- ВКЛАДКА 3: ОБЩЕЕ РАСПИСАНИЕ -->
-    <!-- ========================================== -->
     <div v-if="activeTab === 'all'" class="bg-zinc-900 border border-zinc-800 rounded-xl p-3 sm:p-4">
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-sm font-bold text-zinc-200">Смены по дням месяца</h3>
@@ -481,27 +470,45 @@ function getWorkersForDate(dateStr) {
             <div
               v-for="sh in getWorkersForDate(day.dateStr)"
               :key="sh.id"
-              class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition"
-              :class="sh.userId === props.user.id
+              class="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition"
+              :class="String(sh.userId) === String(props.user.id)
                 ? 'bg-emerald-950/70 border-emerald-500/80 text-emerald-100 font-bold shadow-xs ring-1 ring-emerald-500/40'
                 : 'bg-zinc-800/80 border-zinc-700/60 text-zinc-300 font-normal'"
             >
-              <span v-if="sh.userId === props.user.id" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span v-if="String(sh.userId) === String(props.user.id)" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
               <span>
                 {{ sh.workerName }}
-                <span v-if="sh.userId === props.user.id" class="text-emerald-400 font-black ml-0.5">(Вы)</span>
+                <span v-if="String(sh.userId) === String(props.user.id)" class="text-emerald-400 font-black ml-0.5">(Вы)</span>
               </span>
 
+              <!-- Отпуск -->
               <span
                 v-if="(sh.shiftType || sh.shift_type) === 'vacation'"
                 class="text-[10px] px-1.5 py-0.5 rounded font-bold ml-0.5 bg-purple-950/80 text-purple-200 border border-purple-600/60"
               >
                 🏖 В отпуске
               </span>
+
+              <!-- Совмещение 2 складов -->
+              <template v-else-if="(sh.shiftType || sh.shift_type) === 'split'">
+                <span
+                  v-for="(part, pIdx) in getSplitParts(sh.time)"
+                  :key="pIdx"
+                  class="text-[10px] px-1.5 py-0.5 rounded font-bold border"
+                  :class="part.type === 'koper'
+                    ? 'bg-orange-950/80 text-orange-200 border-orange-600/60'
+                    : 'bg-blue-950/80 text-blue-200 border-blue-600/60'"
+                >
+                  {{ part.label }}
+                </span>
+                <span class="text-[10px] text-zinc-400 font-semibold">({{ sh.hours }}ч)</span>
+              </template>
+
+              <!-- Обычная смена -->
               <span
                 v-else
                 class="text-[10px] px-1.5 py-0.5 rounded font-medium ml-0.5"
-                :class="sh.userId === props.user.id
+                :class="String(sh.userId) === String(props.user.id)
                   ? 'bg-emerald-900/80 text-emerald-200 border border-emerald-700/50'
                   : (sh.shiftType || sh.shift_type) === 'koper'
                   ? 'bg-zinc-900 text-orange-300/90 border border-zinc-700'
@@ -515,9 +522,7 @@ function getWorkersForDate(dateStr) {
       </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- ВКЛАДКА 4: ВЫХОДНЫЕ (ЛЮБОЙ МЕСЯЦ) -->
-    <!-- ========================================== -->
+    <!-- ВКЛАДКА 4: ВЫХОДНЫЕ -->
     <div v-if="activeTab === 'wishes'" class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800/80 pb-3">
         <div>
